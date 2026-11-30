@@ -104,6 +104,14 @@ const MIGRATIONS = [
       auth TEXT NOT NULL,
       created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )`
+  ],
+  [
+    // De quem cobrar este lançamento no fim do mês (ex.: 'Mãe'). NULL = de ninguém.
+    'ALTER TABLE transactions ADD COLUMN charge_to TEXT',
+    // Entradas já lançadas à mão como "x coisa mãe" passam a ser cobranças da Mãe.
+    `UPDATE transactions SET charge_to = 'Mãe'
+      WHERE type = 'income' AND pluggy_id IS NULL
+        AND ((' ' || lower(description) || ' ') LIKE '% mãe %' OR (' ' || lower(description) || ' ') LIKE '% mae %')`
   ]
 ];
 

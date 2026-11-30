@@ -17,14 +17,16 @@ const UNCATEGORIZED = 'Outros';
 
 export async function getMonth(month) {
   assertMonth(month);
-  const [transactions, accounts, surplusTarget] = await Promise.all([
+  const [transactions, accounts, surplusTarget, chargePeople] = await Promise.all([
     transactionsRepo.listByMonth(month),
     accountsRepo.list(),
-    settingsRepo.getSurplusTarget(month)
+    settingsRepo.getSurplusTarget(month),
+    transactionsRepo.listChargePeople()
   ]);
   return {
     month,
     transactions: annotateForecasts(transactions),
+    chargePeople,
     customSurplusTarget: surplusTarget,
     summary: computeMonthSummary(transactions, accounts, surplusTarget)
   };
@@ -61,7 +63,8 @@ export async function create(input) {
     type: data.type,
     category: data.category,
     accountId: data.account.id,
-    paid: data.paid
+    paid: data.paid,
+    chargeTo: data.chargeTo
   };
 
   let records;
@@ -109,6 +112,7 @@ export async function update(id, input) {
     isInstallment: Boolean(existing.installment),
     currentInstallment: existing.installment?.current,
     totalInstallments: existing.installment?.total,
+    chargeTo: existing.chargeTo,
     ...stripUndefined(input),
     generateFutureMonths: false
   };
@@ -139,6 +143,7 @@ export async function update(id, input) {
     month,
     monthLocked,
     paid: data.paid,
+    chargeTo: data.chargeTo,
     installment: data.installment,
     installmentGroup: data.installment ? (existing.installmentGroup || `grp-${crypto.randomUUID()}`) : null
   };
@@ -252,10 +257,15 @@ async function parseInput(input) {
     installment = { current, total };
   }
 
+  // Transferência entre contas próprias não é de ninguém.
+  const chargeTo = type === 'transfer' ? null : (String(input.chargeTo ?? '').trim().replace(/s+/g, ' ') || null);
+  if (chargeTo && chargeTo.length > 40) throw badRequest('Nome de quem cobrar muito longo (máx. 40 letras).');
+
   return {
     description,
     amount,
     type,
+    chargeTo,
     date: input.date,
     month,
     account,
