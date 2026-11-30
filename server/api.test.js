@@ -154,6 +154,39 @@ test('reenvio com a mesma Idempotency-Key não duplica o lançamento', async () 
   assert.equal((await api('/transactions', { method: 'POST', body: {}, key: 'teste-idem-0002' })).replayed, true);
 });
 
+test('cobranças: "cobrar de" é salvo, mantido na edição e listado como pessoa conhecida', async () => {
+  const { body: { account } } = await api('/accounts', { method: 'POST', body: { name: 'Conta Cobrança', type: 'bank_account', color: '#000' } });
+  const base = { accountId: account.id, date: '2026-09-10' };
+
+  const { body: { created: [income] } } = await api('/transactions', {
+    method: 'POST', body: { ...base, description: 'Remédio mãe', amount: 50, type: 'income', chargeTo: '  Mãe ' }
+  });
+  assert.equal(income.chargeTo, 'Mãe');
+
+  const { body: { created: [expense] } } = await api('/transactions', {
+    method: 'POST', body: { ...base, description: 'Farmácia', amount: 30, type: 'expense', chargeTo: 'Pai' }
+  });
+  assert.equal(expense.chargeTo, 'Pai');
+
+  // Transferência entre contas próprias não é cobrada de ninguém.
+  const { body: { created: [transfer] } } = await api('/transactions', {
+    method: 'POST', body: { ...base, description: 'Fatura', amount: 10, type: 'transfer', chargeTo: 'Mãe' }
+  });
+  assert.equal(transfer.chargeTo, null);
+
+  // Editar outro campo mantém a pessoa; mandar vazio tira.
+  const kept = await api(`/transactions/${income.id}`, { method: 'PUT', body: { amount: 60 } });
+  assert.equal(kept.body.transaction.chargeTo, 'Mãe');
+  const cleared = await api(`/transactions/${expense.id}`, { method: 'PUT', body: { chargeTo: '' } });
+  assert.equal(cleared.body.transaction.chargeTo, null);
+
+  const { body } = await api('/months/2026-09');
+  assert.ok(body.chargePeople.includes('Mãe'));
+  assert.ok(!body.chargePeople.includes('Pai'));
+
+  assert.equal((await api('/transactions', { method: 'POST', body: { ...base, description: 'x', amount: 1, chargeTo: 'x'.repeat(41) } })).status, 400);
+});
+
 test('notificações: inscrição, envio do resumo e limpeza de aparelho descartado', async () => {
   delete process.env.VAPID_PUBLIC_KEY;
   delete process.env.VAPID_PRIVATE_KEY;

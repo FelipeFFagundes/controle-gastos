@@ -47,6 +47,7 @@ import { AccountBreakdown, SummaryCards } from './components/SummaryCards';
 import { TransactionList } from './components/TransactionList';
 import { TransactionModal } from './components/TransactionModal';
 import { CategoryBreakdown } from './components/CategoryBreakdown';
+import { ChargesCard } from './components/ChargesCard';
 import { CategoryPicker } from './components/CategoryPicker';
 import { PinLockScreen } from './components/PinLockScreen';
 import { InstallmentsSkeleton, ListSkeleton, OverviewSkeleton } from './components/Skeletons';
@@ -266,6 +267,11 @@ export default function App() {
   const categories = categoriesQuery.data || [];
   const summary = monthQuery.data?.summary;
   const transactions = (monthQuery.data?.transactions || []).filter(t => !deferredDelete.pendingIds.has(t.id));
+  // Sugestões do "Cobrar de": quem já foi cobrado em qualquer mês + quem aparece neste.
+  const chargePeople = Array.from(new Set([
+    ...(monthQuery.data?.chargePeople || []),
+    ...transactions.map(t => t.chargeTo).filter(Boolean)
+  ])).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const availableMonths = Array.from(new Set([...(monthsQuery.data || []), currentMonth])).sort();
   const loadError = monthQuery.error || accountsQuery.error;
   const offline = loadError?.status === 0;
@@ -636,6 +642,16 @@ export default function App() {
         {activeTab === 'overview' && (unavailableNotice || (showSkeleton ? <OverviewSkeleton /> : (
           <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <SummaryCards summary={summary} onUpdateCustomSurplus={handleUpdateCustomSurplus} />
+            <ChargesCard
+              transactions={transactions}
+              month={currentMonth}
+              onTogglePaid={handleTogglePaid}
+              onEdit={(tx) => {
+                setEditingTransaction(tx);
+                setIsModalOpen(true);
+              }}
+              onNotify={(message, severity) => showToast(message, severity)}
+            />
             {/* Cartões e categorias lado a lado no computador, cada um da altura do próprio conteúdo. */}
             <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, gap: 2, alignItems: 'start' }}>
               <AccountBreakdown
@@ -744,6 +760,7 @@ export default function App() {
         currentMonth={currentMonth}
         editTransaction={editingTransaction}
         forecasts={transactions.filter(t => t.type === 'income' && !t.pluggyId)}
+        chargePeople={chargePeople}
       />
 
       <CategoryPicker

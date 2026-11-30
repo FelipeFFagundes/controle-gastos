@@ -30,7 +30,8 @@ function toTransaction(row) {
       : null,
     installmentGroup: row.installment_group,
     pluggyId: row.pluggy_id,
-    forecastId: row.forecast_id ?? null
+    forecastId: row.forecast_id ?? null,
+    chargeTo: row.charge_to ?? null
   };
 }
 
@@ -55,6 +56,13 @@ export async function listInstallments() {
   const db = await getDb();
   const { rows } = await db.execute(`${SELECT} WHERE t.type = 'expense' AND t.installment_total >= 2`);
   return rows.map(toTransaction);
+}
+
+// Pessoas de quem já se cobrou algo, para sugerir no formulário.
+export async function listChargePeople() {
+  const db = await getDb();
+  const { rows } = await db.execute('SELECT DISTINCT charge_to FROM transactions WHERE charge_to IS NOT NULL ORDER BY charge_to');
+  return rows.map(r => r.charge_to);
 }
 
 export async function listMonths() {
@@ -104,8 +112,8 @@ export function insertStatement(tx) {
   return {
     sql: `INSERT INTO transactions
       (id, description, amount_cents, type, category, account_id, date, month, month_locked, paid,
-       installment_current, installment_total, installment_group, pluggy_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       installment_current, installment_total, installment_group, pluggy_id, charge_to)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       tx.id || newTransactionId(),
       tx.description,
@@ -120,7 +128,8 @@ export function insertStatement(tx) {
       tx.installment?.current ?? null,
       tx.installment?.total ?? null,
       tx.installmentGroup ?? null,
-      tx.pluggyId ?? null
+      tx.pluggyId ?? null,
+      tx.chargeTo ?? null
     ]
   };
 }
@@ -130,7 +139,7 @@ export function updateStatement(tx) {
     sql: `UPDATE transactions SET
       description = ?, amount_cents = ?, type = ?, category = ?, account_id = ?, date = ?, month = ?,
       month_locked = ?, paid = ?, installment_current = ?, installment_total = ?, installment_group = ?,
-      pluggy_id = ?
+      pluggy_id = ?, charge_to = ?
       WHERE id = ?`,
     args: [
       tx.description,
@@ -146,6 +155,7 @@ export function updateStatement(tx) {
       tx.installment?.total ?? null,
       tx.installmentGroup ?? null,
       tx.pluggyId ?? null,
+      tx.chargeTo ?? null,
       tx.id
     ]
   };

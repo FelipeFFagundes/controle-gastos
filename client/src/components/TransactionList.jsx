@@ -278,6 +278,11 @@ function TransactionRow({ tx, categories, onEdit, onPickCategory, onTogglePaid, 
             {tx.installment && (
               <Chip label={`${tx.installment.current}/${tx.installment.total}`} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.75rem', color: 'text.secondary' }} />
             )}
+            {tx.chargeTo && (
+              <Tooltip title={tx.paid ? `${tx.chargeTo} já pagou` : `Cobrar de ${tx.chargeTo} no fim do mês`}>
+                <Chip label={`cobrar: ${tx.chargeTo}`} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.75rem', color: 'text.secondary', borderBottomColor: 'accent.main' }} />
+              </Tooltip>
+            )}
             {tx.forecastDescription && (
               <Tooltip title="Este depósito cumpre a entrada prevista e não soma por cima dela">
                 <Chip label={`parte de: ${tx.forecastDescription}`} size="small" variant="outlined" sx={{ height: 20, fontSize: '0.75rem', color: 'text.secondary' }} />

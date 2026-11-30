@@ -18,6 +18,7 @@ import {
   ToggleButtonGroup,
   ToggleButton,
   IconButton,
+  Autocomplete,
   useMediaQuery,
   useTheme
 } from '@mui/material';
@@ -31,6 +32,14 @@ function defaultDate(month) {
   const today = new Date();
   const todayMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   return month === todayMonth ? `${todayMonth}-${String(today.getDate()).padStart(2, '0')}` : `${month}-15`;
+}
+
+const normalize = (text) => String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+// Pessoa conhecida citada na descrição como palavra ("remédio mãe" -> "Mãe").
+function personInDescription(description, people) {
+  const words = new Set(normalize(description).split(/[^a-z0-9]+/).filter(Boolean));
+  return people.find(p => normalize(p).split(/[^a-z0-9]+/).filter(Boolean).every(w => words.has(w))) || '';
 }
 
 const TYPE_OPTIONS = [
@@ -50,7 +59,9 @@ export function TransactionModal({
   editTransaction = null,
   saving = false,
   // Entradas lançadas à mão no mês: as previsões que um depósito do banco pode cumprir.
-  forecasts = []
+  forecasts = [],
+  // Pessoas de quem já se cobrou algo (sugestões do campo "Cobrar de").
+  chargePeople = []
 }) {
   const theme = useTheme();
   const fullScreen = useMediaQuery(theme.breakpoints.down('sm'));
@@ -69,6 +80,9 @@ export function TransactionModal({
   const [generateFutureMonths, setGenerateFutureMonths] = useState(true);
   const [errors, setErrors] = useState({});
   const [forecastId, setForecastId] = useState('');
+  const [chargeTo, setChargeTo] = useState('');
+  // Depois que a pessoa mexe no campo, a descrição não muda mais a escolha dela.
+  const [chargeTouched, setChargeTouched] = useState(false);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -87,6 +101,8 @@ export function TransactionModal({
     setTotalInstallments(String(tx?.installment?.total || 2));
     setGenerateFutureMonths(!tx);
     setForecastId(tx?.forecastId && tx.forecastId !== 'none' ? tx.forecastId : '');
+    setChargeTo(tx?.chargeTo || '');
+    setChargeTouched(Boolean(tx));
     setErrors({});
   }, [editTransaction, isOpen, currentMonth, categories, accounts]);
 
@@ -122,6 +138,7 @@ export function TransactionModal({
       date,
       month: month || null,
       paid,
+      chargeTo: type === 'transfer' ? null : (chargeTo.trim() || null),
       isInstallment: type === 'expense' ? isInstallment : false,
       currentInstallment: parseInt(currentInstallment, 10),
       totalInstallments: parseInt(totalInstallments, 10),
@@ -175,7 +192,10 @@ export function TransactionModal({
             label="Descrição"
             fullWidth
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              if (!chargeTouched) setChargeTo(personInDescription(e.target.value, chargePeople));
+            }}
             placeholder={type === 'income' ? 'Ex.: Salário, Freelance' : 'Ex.: Supermercado, Farmácia'}
             slotProps={{ htmlInput: { autoCapitalize: 'sentences' } }}
             error={Boolean(errors.description)}
@@ -277,9 +297,32 @@ export function TransactionModal({
             </Typography>
           )}
 
+          {type !== 'transfer' && (
+            <Autocomplete
+              freeSolo
+              options={chargePeople}
+              value={chargeTo}
+              inputValue={chargeTo}
+              onInputChange={(e, value) => {
+                setChargeTo(value);
+                setChargeTouched(true);
+              }}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Cobrar de"
+                  placeholder="Ninguém"
+                  helperText={chargeTo.trim()
+                    ? `Entra no "A cobrar" de ${chargeTo.trim()} na Visão geral.`
+                    : 'Comprou para alguém? Escreva o nome (ex.: Mãe) para cobrar no fim do mês.'}
+                />
+              )}
+            />
+          )}
+
           <FormControlLabel
             control={<Switch checked={paid} onChange={(e) => setPaid(e.target.checked)} color="secondary" />}
-            label="Já está pago"
+            label={chargeTo.trim() && type !== 'transfer' ? `${chargeTo.trim()} já pagou` : 'Já está pago'}
             sx={{ m: 0, px: 1.5, justifyContent: 'space-between', flexDirection: 'row-reverse', minHeight: 44 }}
           />
         </DialogContent>

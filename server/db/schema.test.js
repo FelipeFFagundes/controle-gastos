@@ -17,7 +17,8 @@ test('migração da paleta troca só as cores padrão antigas', async () => {
     { sql: 'DROP TABLE forecast_rules', args: [] },
     { sql: 'DROP TABLE push_subscriptions', args: [] },
     { sql: 'DROP INDEX transactions_forecast', args: [] },
-    { sql: 'ALTER TABLE transactions DROP COLUMN forecast_id', args: [] }
+    { sql: 'ALTER TABLE transactions DROP COLUMN forecast_id', args: [] },
+    { sql: 'ALTER TABLE transactions DROP COLUMN charge_to', args: [] }
   ]);
 
   await migrate(db);
@@ -27,5 +28,32 @@ test('migração da paleta troca só as cores padrão antigas', async () => {
   assert.equal(await color("SELECT color FROM categories WHERE id = 'cat-2'"), '#123456');
   assert.equal(await color("SELECT color FROM accounts WHERE id = 'a1'"), '#9E6AD3');
   assert.equal(await color("SELECT color FROM accounts WHERE id = 'a2'"), '#abcdef');
+  await db.close();
+});
+
+test('migração de cobranças marca as entradas "... mãe" lançadas à mão', async () => {
+  const db = await open(process.env.TEST_DATABASE_URL || ':memory:');
+  const tx = (id, description, type, pluggyId = null) => ({
+    sql: `INSERT INTO transactions (id, description, amount_cents, type, category, account_id, date, month, pluggy_id)
+      VALUES (?, ?, 1000, ?, 'Outros', 'a1', '2026-11-10', '2026-11', ?)`,
+    args: [id, description, type, pluggyId]
+  });
+  await db.batch([
+    { sql: "INSERT INTO accounts (id, name, type, color) VALUES ('a1', 'Conta', 'bank_account', '#000')", args: [] },
+    { sql: 'ALTER TABLE transactions DROP COLUMN charge_to', args: [] },
+    { sql: 'DELETE FROM schema_version WHERE version >= 7', args: [] },
+    tx('t1', 'Remédio mãe', 'income'),
+    tx('t2', 'Mae - mercado', 'income'),
+    tx('t3', 'Maestro', 'income'),
+    tx('t4', 'Farmácia mãe', 'expense'),
+    tx('t5', 'Pix mãe', 'income', 'pluggy-1')
+  ]);
+
+  await migrate(db);
+
+  const { rows } = await db.execute('SELECT id, charge_to FROM transactions ORDER BY id');
+  assert.deepEqual(Object.fromEntries(rows.map(r => [r.id, r.charge_to])), {
+    t1: 'Mãe', t2: 'Mãe', t3: null, t4: null, t5: null
+  });
   await db.close();
 });
