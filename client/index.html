@@ -29,10 +29,6 @@
         window.addEventListener('load', () => {
           navigator.serviceWorker.register('/sw.js').catch(() => {});
         });
-        // O service worker avisa quando baixou uma versão nova do app (novo deploy).
-        navigator.serviceWorker.addEventListener('message', (event) => {
-          if (event.data?.type === 'update-available') window.dispatchEvent(new Event('app-update-available'));
-        });
       }
     </script>
   </body>

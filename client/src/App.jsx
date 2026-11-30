@@ -255,13 +255,6 @@ export default function App() {
 
   usePrefetchOnIdle(currentMonth, enabled && monthQuery.isSuccess);
 
-  // Novo deploy baixado pelo service worker.
-  useEffect(() => {
-    const onUpdate = () => showToast('Nova versão do app disponível.', 'info', { label: 'Atualizar', onClick: () => window.location.reload() }, { persist: true });
-    window.addEventListener('app-update-available', onUpdate);
-    return () => window.removeEventListener('app-update-available', onUpdate);
-  }, []);
-
   const installments = installmentsQuery.data || [];
   const accounts = accountsQuery.data || [];
   const categories = categoriesQuery.data || [];
