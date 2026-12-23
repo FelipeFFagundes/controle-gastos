@@ -7,6 +7,7 @@ import { ThemeModeProvider } from './themeMode.jsx'
 import { queryClient, persister, CACHE_BUSTER, CACHE_MAX_AGE } from './queryClient'
 import { ErrorBoundary } from './components/ErrorBoundary.jsx'
 import { ConfirmProvider } from './components/ConfirmDialog.jsx'
+import { UpdateBanner } from './components/UpdateBanner.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -16,6 +17,7 @@ createRoot(document.getElementById('root')).render(
         persistOptions={{ persister, maxAge: CACHE_MAX_AGE, buster: CACHE_BUSTER }}
       >
         <ThemeModeProvider>
+          <UpdateBanner />
           <ConfirmProvider>
             <App />
           </ConfirmProvider>

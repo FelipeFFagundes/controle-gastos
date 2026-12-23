@@ -1,9 +1,9 @@
 // Service Worker do PWA.
 // - Arquivos do app: responde do cache na hora e atualiza em segundo plano (stale-while-revalidate).
-//   Se a página principal mudou (novo deploy), avisa a aba para oferecer "Atualizar".
 // - Arquivos com hash no nome (/assets/...) nunca mudam: cache primeiro.
 // - A API nunca passa por aqui: os dados ficam com o React Query.
-const CACHE_NAME = 'gastos-pwa-v3';
+// - /version.json também não: é por ele que a página descobre um deploy novo (src/appUpdate.js).
+const CACHE_NAME = 'gastos-pwa-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -16,11 +16,6 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim())
   );
 });
-
-async function notifyUpdate() {
-  const clients = await self.clients.matchAll({ type: 'window' });
-  clients.forEach(client => client.postMessage({ type: 'update-available' }));
-}
 
 async function cacheFirst(request) {
   const cached = await caches.match(request);
@@ -37,10 +32,6 @@ async function staleWhileRevalidate(event, cacheKey) {
   const network = fetch(event.request)
     .then(async (response) => {
       if (!response.ok) return response;
-      if (cached && event.request.mode === 'navigate') {
-        const [oldText, newText] = await Promise.all([cached.clone().text(), response.clone().text()]);
-        if (oldText !== newText) notifyUpdate();
-      }
       await cache.put(cacheKey, response.clone());
       return response;
     })
@@ -55,7 +46,7 @@ async function staleWhileRevalidate(event, cacheKey) {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+  if (event.request.method !== 'GET' || url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/version.json') {
     return;
   }
   if (url.pathname.startsWith('/assets/')) {
