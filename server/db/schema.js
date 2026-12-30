@@ -112,6 +112,12 @@ const MIGRATIONS = [
     `UPDATE transactions SET charge_to = 'Mãe'
       WHERE type = 'income' AND pluggy_id IS NULL
         AND ((' ' || lower(description) || ' ') LIKE '% mãe %' OR (' ' || lower(description) || ' ') LIKE '% mae %')`
+  ],
+  [
+    // Vencimento (AAAA-MM-DD) da fatura em que o banco colocou a compra. NULL = banco não informou.
+    'ALTER TABLE transactions ADD COLUMN bill_due TEXT',
+    // Estorno ou desconto no cartão: gasto que abate da fatura. O valor continua positivo.
+    'ALTER TABLE transactions ADD COLUMN refund INTEGER NOT NULL DEFAULT 0'
   ]
 ];
 

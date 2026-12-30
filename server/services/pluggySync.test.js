@@ -157,3 +157,29 @@ test('salário que cai no banco cumpre a previsão manual em vez de somar por ci
   assert.equal(after.transactions.find(t => t.id === deposit.id).forecastId, 'none');
   assert.equal(after.summary.totalIncome, before + 3500);
 });
+
+test('mês da fatura informado pelo banco e estorno sobrevivem a edição e a mudança de fechamento', async () => {
+  const { results: [card] } = PLUGGY['GET /accounts?itemId=item-1'];
+  card.creditData = { balanceDueDate: '2026-11-07' };
+  const bill = { creditCardMetadata: { billForecastDate: '2026-11' } };
+  PLUGGY['GET /v2/transactions?accountId=pa-card'].results = [
+    { id: 'f1', amount: 80, type: 'DEBIT', date: '2026-10-30T03:00:00Z', description: 'PARCELA 02/10', ...bill },
+    { id: 'f2', amount: -30, type: 'CREDIT', date: '2026-10-15T03:00:00Z', description: 'Estorno LOJA', ...bill },
+    { id: 'f3', amount: -500, type: 'CREDIT', date: '2026-10-01T03:00:00Z', description: 'PAGAMENTO COM SALDO', category: 'Transfers', ...bill }
+  ];
+  await pluggySync.sync({ period: 'all', clearExisting: true });
+
+  const account = (await accountsService.list()).find(a => a.pluggyAccountId === 'pa-card');
+  const total = async () => (await transactionsService.getMonth('2026-10')).summary.creditCardExpenses;
+  assert.equal(await total(), 50);
+
+  // Trocar a categoria do estorno não o transforma em gasto, nem tira a parcela da fatura.
+  const oct = await transactionsService.getMonth('2026-10');
+  for (const t of oct.transactions.filter(t => t.accountId === account.id && t.type === 'expense')) {
+    await transactionsService.update(t.id, { category: 'Alimentação' });
+  }
+  assert.equal(await total(), 50);
+
+  await accountsService.update(account.id, { closingDay: 28 });
+  assert.equal(await total(), 50);
+});

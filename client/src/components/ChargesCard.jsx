@@ -4,10 +4,10 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
-import { formatBRL, formatDayHeader } from '../format';
+import { expenseValue, formatBRL, formatDayHeader } from '../format';
 import { formatMonthTitle } from '../months';
 
-const sumCents = (items) => items.reduce((sum, t) => sum + Math.round(t.amount * 100), 0);
+const sumCents = (items) => items.reduce((sum, t) => sum + Math.round(expenseValue(t) * 100), 0);
 
 // Lançamentos do mês agrupados por "cobrar de", da pessoa que mais deve para a que menos deve.
 function groupCharges(transactions) {
@@ -28,7 +28,7 @@ function groupCharges(transactions) {
 // Texto para mandar no WhatsApp. Usa o valor real mesmo com os valores ocultos na tela.
 function chargeMessage(group, month) {
   const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-  const lines = group.items.map(t => `• ${t.description}: ${brl(t.amount)}`);
+  const lines = group.items.map(t => `• ${t.description}: ${brl(expenseValue(t))}`);
   const total = group.received > 0
     ? [`Total: ${brl(group.total)}`, `Já pago: ${brl(group.received)}`, `Falta: ${brl(group.pending)}`]
     : [`Total: ${brl(group.total)}`];
@@ -123,7 +123,7 @@ function PersonCharges({ group, month, onTogglePaid, onEdit, onCopied }) {
               <Typography variant="body2" noWrap sx={t.paid ? { color: 'text.secondary', textDecoration: 'line-through' } : undefined}>{t.description}</Typography>
               <Typography variant="caption" color="text.secondary">{formatDayHeader(t.date)}{t.type === 'expense' ? ' · gasto' : ''}</Typography>
             </Box>
-            <Typography variant="body2" sx={{ whiteSpace: 'nowrap', color: t.paid ? 'text.secondary' : 'text.primary' }}>{formatBRL(t.amount)}</Typography>
+            <Typography variant="body2" sx={{ whiteSpace: 'nowrap', color: t.paid ? 'text.secondary' : 'text.primary' }}>{formatBRL(expenseValue(t))}</Typography>
           </ButtonBase>
           <Tooltip title={t.paid ? 'Marcar como não pago' : 'Marcar como pago'}>
             <IconButton onClick={() => onTogglePaid?.(t)} aria-label={t.paid ? 'Marcar como não pago' : 'Marcar como pago'} sx={{ width: 44, height: 44 }}>

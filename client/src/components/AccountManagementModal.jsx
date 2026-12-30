@@ -187,7 +187,7 @@ export function AccountManagementModal({
                   slotProps={{ htmlInput: { min: 1, max: 31, inputMode: 'numeric' } }}
                   value={closingDay}
                   onChange={(e) => setClosingDay(e.target.value)}
-                  helperText="Compras feitas a partir deste dia caem automaticamente na fatura do mês seguinte (ex.: compras no dia 30/09 entram na fatura de Outubro)."
+                  helperText="Compras feitas a partir deste dia caem automaticamente na fatura do mês seguinte (ex.: compras no dia 30/09 entram na fatura de Outubro). Nas compras que vêm do banco, vale a fatura que ele informa."
                 />
 
                 <FormControl fullWidth size="small">

@@ -59,7 +59,7 @@ async function realignMonths(account) {
   const transactions = await transactionsRepo.listForAccount(account.id);
   const updates = transactions
     .filter(t => !t.monthLocked)
-    .map(t => ({ id: t.id, month: billingMonth(account, t.date), previous: t.month }))
+    .map(t => ({ id: t.id, month: billingMonth(account, t.date, t.billDue), previous: t.month }))
     .filter(u => u.month !== u.previous);
   await transactionsRepo.setMonths(updates);
 }

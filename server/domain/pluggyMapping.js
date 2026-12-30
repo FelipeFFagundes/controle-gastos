@@ -1,5 +1,6 @@
 // Tradução dos dados da Pluggy (Open Finance) para o modelo do app. Funções puras.
 import { isValidInstallment, parseInstallmentFromDescription } from './installments.js';
+import { daysInMonth, isValidMonth } from './months.js';
 
 // Movimentações entre contas próprias: não são gasto nem receita.
 const TRANSFER_DESCRIPTION_RE = new RegExp([
@@ -14,28 +15,55 @@ const TRANSFER_DESCRIPTION_RE = new RegExp([
 
 const TRANSFER_CATEGORY_RE = /same person transfer|credit card payment/i;
 
+// Crédito no cartão que é o pagamento da fatura (ex.: "PAGAMENTO COM SALDO"), e não um estorno.
+const CARD_PAYMENT_RE = /^(pagamento|pgto)\b/i;
+
 export function isCreditAccount(pluggyAccount) {
   return pluggyAccount.type === 'CREDIT' || pluggyAccount.subtype === 'CREDIT_CARD';
 }
 
-export function classifyPluggyTransaction(ptx, { isCredit }) {
+// Dia de vencimento da fatura do cartão, ou null se o banco não informou.
+export function dueDayOf(pluggyAccount) {
+  return Number(String(pluggyAccount.creditData?.balanceDueDate || '').slice(8, 10)) || null;
+}
+
+export function classifyPluggyTransaction(ptx, { isCredit, dueDay = null }) {
   const description = (ptx.description || '').trim() || (isCredit ? 'Compra no Cartão' : 'Lançamento');
   const rawAmount = Number(ptx.amount) || 0;
 
   let type = rawAmount < 0 || ptx.type === 'DEBIT' ? 'expense' : 'income';
-  if (TRANSFER_DESCRIPTION_RE.test(description) || TRANSFER_CATEGORY_RE.test(ptx.category || '')) {
+  // No cartão, valor negativo é dinheiro que volta: pagamento da fatura, estorno ou desconto.
+  const isCardCredit = isCredit && rawAmount < 0;
+  if (TRANSFER_DESCRIPTION_RE.test(description) || TRANSFER_CATEGORY_RE.test(ptx.category || '')
+    || (isCardCredit && CARD_PAYMENT_RE.test(description))) {
     type = 'transfer';
   }
 
   return {
     pluggyId: ptx.id,
     description,
-    amount: Math.abs(rawAmount),
+    amount: amountInReais(ptx),
     type,
+    refund: isCardCredit && type === 'expense',
     category: type === 'income' ? 'Salário & Entradas' : mapPluggyCategory(ptx.category),
     date: String(ptx.date).slice(0, 10),
+    billDue: isCredit ? billDueDate(ptx, dueDay) : null,
     installment: isCredit ? extractInstallment(ptx) : null
   };
+}
+
+// Vencimento da fatura em que o banco colocou a compra. `billForecastDate` é o mês do vencimento.
+function billDueDate(ptx, dueDay) {
+  const month = ptx.creditCardMetadata?.billForecastDate;
+  if (!dueDay || !isValidMonth(month)) return null;
+  const [y, m] = month.split('-').map(Number);
+  return `${month}-${String(Math.min(dueDay, daysInMonth(y, m))).padStart(2, '0')}`;
+}
+
+// `amount` vem na moeda da compra. Em compra internacional, o valor cobrado em reais fica em
+// `amountInAccountCurrency` (nulo nas compras já feitas em reais).
+function amountInReais(ptx) {
+  return Math.abs(Number(ptx.amountInAccountCurrency) || Number(ptx.amount) || 0);
 }
 
 // Prefere os metadados estruturados do cartão; a descrição é só o plano B.

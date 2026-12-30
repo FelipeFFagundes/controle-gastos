@@ -12,7 +12,7 @@ const VISIBLE = 5;
 export function CategoryBreakdown({ expensesByCategory = {}, categories = [], totalExpense = 0, onSelectCategory }) {
   const [showAll, setShowAll] = useState(false);
   const entries = Object.entries(expensesByCategory).sort((a, b) => b[1] - a[1]);
-  if (entries.length === 0 || totalExpense === 0) return null;
+  if (entries.length === 0 || totalExpense <= 0) return null;
 
   const largest = entries[0][1];
   const collapsible = entries.length > VISIBLE + 1;
@@ -46,7 +46,7 @@ export function CategoryBreakdown({ expensesByCategory = {}, categories = [], to
                   </Box>
                 </Typography>
               </Box>
-              <Box sx={{ mt: 0.75, height: 2, width: `${(amount / largest) * 100}%`, bgcolor: i === 0 ? 'text.primary' : 'text.secondary', opacity: i === 0 ? 1 : 0.5 }} />
+              <Box sx={{ mt: 0.75, height: 2, width: `${Math.max(0, amount / largest) * 100}%`, bgcolor: i === 0 ? 'text.primary' : 'text.secondary', opacity: i === 0 ? 1 : 0.5 }} />
             </Box>
           </ButtonBase>
         );

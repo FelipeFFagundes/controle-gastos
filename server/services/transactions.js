@@ -118,7 +118,9 @@ export async function update(id, input) {
   };
   const data = await parseInput(merged);
 
-  const computedMonth = billingMonth(data.account, data.date);
+  // A fatura informada pelo banco só vale enquanto a data e a conta forem as que vieram dele.
+  const billDue = data.date === existing.date && data.account.id === existing.accountId ? existing.billDue : null;
+  const computedMonth = billingMonth(data.account, data.date, billDue);
   let month;
   let monthLocked;
   if (data.month) {
@@ -144,6 +146,8 @@ export async function update(id, input) {
     monthLocked,
     paid: data.paid,
     chargeTo: data.chargeTo,
+    billDue,
+    refund: existing.refund && data.type === 'expense',
     installment: data.installment,
     installmentGroup: data.installment ? (existing.installmentGroup || `grp-${crypto.randomUUID()}`) : null
   };
