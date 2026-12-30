@@ -36,6 +36,18 @@ test('billingMonth: offset é sempre aplicado, com ou sem fechamento', () => {
   assert.equal(billingMonth(card, '2026-09-29'), '2026-09');
 });
 
+test('billingMonth: a fatura informada pelo banco vence a regra do dia de fechamento', () => {
+  const card = { type: 'credit_card', closingDay: 29 };
+  // Vence 07/01, fecha no fim de dezembro: é a fatura de dezembro, mesmo com a parcela datada de 30/12.
+  assert.equal(billingMonth(card, '2026-12-30', '2027-01-07'), '2026-12');
+  assert.equal(billingMonth(card, '2026-11-26', '2027-01-07'), '2026-12');
+  // Fecha dia 5 e vence dia 12 do mesmo mês.
+  assert.equal(billingMonth({ type: 'credit_card', closingDay: 5 }, '2026-12-10', '2027-01-12'), '2027-01');
+  assert.equal(billingMonth({ ...card, monthOffset: -1 }, '2026-12-30', '2027-01-07'), '2026-11');
+  // Sem fechamento configurado, o usuário quer o mês da data.
+  assert.equal(billingMonth({ type: 'credit_card' }, '2026-12-30', '2027-01-07'), '2026-12');
+});
+
 test('billingMonth: conta corrente ignora dia de fechamento', () => {
   assert.equal(billingMonth({ type: 'bank_account', closingDay: 5 }, '2026-09-20'), '2026-09');
 });
@@ -99,6 +111,38 @@ test('classifyPluggyTransaction prefere metadados de parcela do cartão', () => 
   }, { isCredit: true });
   assert.deepEqual(tx.installment, { current: 12, total: 12 });
   assert.equal(tx.type, 'expense');
+});
+
+test('classifyPluggyTransaction usa o valor em reais nas compras em moeda estrangeira', () => {
+  const buy = { id: '1', type: 'DEBIT', date: '2026-12-21T13:08:29.000Z', description: 'JENSON USA' };
+  const usd = classifyPluggyTransaction({ ...buy, amount: 96.89, currencyCode: 'USD', amountInAccountCurrency: 582.31 }, { isCredit: true });
+  assert.equal(usd.amount, 582.31);
+  assert.equal(usd.type, 'expense');
+  const brl = classifyPluggyTransaction({ ...buy, amount: 50, currencyCode: 'BRL', amountInAccountCurrency: null }, { isCredit: true });
+  assert.equal(brl.amount, 50);
+});
+
+test('classifyPluggyTransaction separa estorno e desconto do pagamento da fatura no cartão', () => {
+  const card = { isCredit: true, dueDay: 7 };
+  const credit = { id: '1', type: 'CREDIT', date: '2026-12-21T03:00:00Z', creditCardMetadata: { billForecastDate: '2027-01' } };
+  const discount = classifyPluggyTransaction({ ...credit, amount: -33.25, description: 'Redução Mensalidade - Plano do cartão', category: 'Credit card fees' }, card);
+  assert.deepEqual([discount.type, discount.refund, discount.amount, discount.billDue], ['expense', true, 33.25, '2027-01-07']);
+  const payment = classifyPluggyTransaction({ ...credit, amount: -3323.86, description: 'PAGAMENTO COM SALDO', category: 'Transfers' }, card);
+  assert.deepEqual([payment.type, payment.refund], ['transfer', false]);
+  // Na conta corrente, valor negativo é saída de dinheiro, não estorno.
+  const debit = classifyPluggyTransaction({ id: '2', amount: -78.9, type: 'DEBIT', date: '2026-12-21T03:00:00Z', description: 'Pagamento de boleto' }, { isCredit: false });
+  assert.deepEqual([debit.type, debit.refund, debit.billDue], ['expense', false, null]);
+});
+
+test('computeMonthSummary abate estornos dos gastos do cartão', () => {
+  const s = computeMonthSummary([
+    { type: 'expense', amount: 66.5, accountId: 'card', account: 'Cartão', category: 'Contas & Fixas', paid: false },
+    { type: 'expense', amount: 33.25, refund: true, accountId: 'card', account: 'Cartão', category: 'Contas & Fixas', paid: false }
+  ], [{ id: 'card', type: 'credit_card' }]);
+  assert.equal(s.totalExpense, 33.25);
+  assert.equal(s.totalPending, 33.25);
+  assert.equal(s.creditCardExpenses, 33.25);
+  assert.equal(s.expensesByAccount['Cartão'], 33.25);
 });
 
 test('mapPluggyCategory reconhece categorias em inglês da Pluggy', () => {

@@ -9,7 +9,7 @@ import { billingMonth } from '../domain/billing.js';
 import { installmentGroupKey } from '../domain/installments.js';
 import { merchantKey } from '../domain/merchant.js';
 import { daysAgo } from '../domain/months.js';
-import { classifyPluggyTransaction, defaultAccountFromPluggy, isCreditAccount } from '../domain/pluggyMapping.js';
+import { classifyPluggyTransaction, defaultAccountFromPluggy, dueDayOf, isCreditAccount } from '../domain/pluggyMapping.js';
 import { badRequest, HttpError } from './errors.js';
 import { reconcileForecasts } from './transactions.js';
 
@@ -121,18 +121,21 @@ async function runSync({ period = 'all', clearExisting = false, itemIds = [] } =
     const byPluggyId = new Map(existing.filter(t => t.pluggyId).map(t => [t.pluggyId, t]));
     const unlinked = existing.filter(t => !t.pluggyId);
     const isCredit = isCreditAccount(pluggyAccount);
+    const dueDay = dueDayOf(pluggyAccount);
 
     for (const ptx of transactions) {
       if (!ptx.id || ignored.has(ptx.id) || seen.has(ptx.id)) continue;
       seen.add(ptx.id);
-      const incoming = classifyPluggyTransaction(ptx, { isCredit });
-      const month = billingMonth(account, incoming.date);
+      const incoming = classifyPluggyTransaction(ptx, { isCredit, dueDay });
+      const current = byPluggyId.get(ptx.id) || takeTwin(unlinked, incoming);
+      // Se desta vez o banco não informou a fatura, continua valendo a que ele já tinha informado.
+      const billDue = incoming.billDue || current?.billDue || null;
+      const month = billingMonth(account, incoming.date, billDue);
       if (incoming.type === 'income') incomeMonths.add(month);
       const group = incoming.installment
         ? installmentGroupKey(incoming.description, account.id, incoming.installment.total)
         : null;
 
-      const current = byPluggyId.get(ptx.id) || takeTwin(unlinked, incoming);
       if (current) {
         // Atualiza o que vem do banco; mantém o que o usuário editou (descrição, categoria, tipo, pago).
         statements.push(transactionsRepo.updateStatement({
@@ -140,6 +143,8 @@ async function runSync({ period = 'all', clearExisting = false, itemIds = [] } =
           amount: incoming.amount,
           date: incoming.date,
           month: current.monthLocked ? current.month : month,
+          billDue,
+          refund: incoming.refund && current.type === 'expense',
           installment: incoming.installment || current.installment,
           installmentGroup: current.installmentGroup || group,
           pluggyId: ptx.id

@@ -24,11 +24,11 @@ import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import { CategoryAvatar } from './CategoryAvatar';
 import { Kbd } from './Kbd';
-import { formatBRL, formatDayHeader, formatMonthShort, formatSignedBRL, parseAmount } from '../format';
+import { expenseValue, formatBRL, formatDayHeader, formatMonthShort, formatSignedBRL, parseAmount } from '../format';
 
 // Transferências (pagamento de fatura, aplicação automática) não são gasto nem receita.
-const amountColor = (type) => (type === 'income' ? 'secondary.main' : type === 'transfer' ? 'text.secondary' : 'text.primary');
-const amountPrefix = (type) => (type === 'income' ? '+ ' : type === 'transfer' ? '⇄ ' : '− ');
+const amountColor = ({ type, refund }) => (type === 'income' || refund ? 'secondary.main' : type === 'transfer' ? 'text.secondary' : 'text.primary');
+const amountPrefix = ({ type, refund }) => (type === 'income' || refund ? '+ ' : type === 'transfer' ? '⇄ ' : '− ');
 
 const TYPE_FILTERS = [
   { value: 'all', label: 'Todos' },
@@ -66,6 +66,7 @@ const secondaryLine = (tx) => {
   }
   if (tx.type === 'income') return tx.account;
   if (tx.type === 'transfer') return `Transferência · ${tx.account}`;
+  if (tx.refund) return `Crédito na fatura · ${tx.account}`;
   return `${tx.category} · ${tx.account}`;
 };
 
@@ -215,8 +216,8 @@ function TransactionRow({ tx, categories, onEdit, onPickCategory, onTogglePaid, 
           <Typography sx={{ fontWeight: 600, fontSize: '0.95rem' }} noWrap>{tx.description}</Typography>
           <Typography variant="caption" color="text.secondary">Salvando…</Typography>
         </Box>
-        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', color: amountColor(tx.type), whiteSpace: 'nowrap' }}>
-          {amountPrefix(tx.type)}{formatBRL(tx.amount)}
+        <Typography sx={{ fontWeight: 700, fontSize: '0.95rem', color: amountColor(tx), whiteSpace: 'nowrap' }}>
+          {amountPrefix(tx)}{formatBRL(tx.amount)}
         </Typography>
       </Box>
     );
@@ -228,7 +229,7 @@ function TransactionRow({ tx, categories, onEdit, onPickCategory, onTogglePaid, 
       <Box
         role="button"
         tabIndex={0}
-        aria-label={`${tx.description}, ${amountPrefix(tx.type)}${formatBRL(tx.amount)}, ${tx.paid ? 'pago' : 'pendente'}. Toque para editar.`}
+        aria-label={`${tx.description}, ${amountPrefix(tx)}${formatBRL(tx.amount)}, ${tx.paid ? 'pago' : 'pendente'}. Toque para editar.`}
         onClick={() => onEdit(tx)}
         onKeyDown={(e) => { if (e.key === 'Enter') onEdit(tx); }}
         sx={{
@@ -300,13 +301,13 @@ function TransactionRow({ tx, categories, onEdit, onPickCategory, onTogglePaid, 
           sx={{
             fontWeight: 700,
             fontSize: '0.95rem',
-            color: amountColor(tx.type),
+            color: amountColor(tx),
             whiteSpace: 'nowrap',
             // Previsão já toda recebida: o valor fica riscado (quem conta agora são os depósitos).
             ...(tx.forecast && tx.forecast.remaining === 0 && { textDecoration: 'line-through', color: 'text.secondary' })
           }}
         >
-          {amountPrefix(tx.type)}{formatBRL(tx.amount)}
+          {amountPrefix(tx)}{formatBRL(tx.amount)}
         </Typography>
 
         {/* No computador não há arrasto: ações visíveis. */}
@@ -415,7 +416,7 @@ export function TransactionList({
   }, [rows, sortBy]);
 
   // Saldo sem contar duas vezes: a previsão entra só pelo que falta receber.
-  const balance = rows.reduce((sum, t) => (t.type === 'transfer' ? sum : t.type === 'expense' ? sum - t.amount : sum + incomeContribution(t)), 0);
+  const balance = rows.reduce((sum, t) => (t.type === 'transfer' ? sum : t.type === 'expense' ? sum - expenseValue(t) : sum + incomeContribution(t)), 0);
 
   return (
     <Card sx={{ overflow: 'hidden' }}>
@@ -539,7 +540,7 @@ export function TransactionList({
         </Box>
       ) : (
         groups.map(group => {
-          const dayExpenses = group.items.reduce((s, t) => (t.type === 'expense' ? s + t.amount : s), 0);
+          const dayExpenses = group.items.reduce((s, t) => (t.type === 'expense' ? s + expenseValue(t) : s), 0);
           return (
             <Box key={group.key}>
               {group.title && (

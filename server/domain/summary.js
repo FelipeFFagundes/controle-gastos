@@ -10,6 +10,8 @@ import { incomeContributionCents, isForecast, receivedByForecast } from './forec
 //              nos totais, senão a fatura paga pela conta corrente seria contada duas
 //              vezes (a compra no cartão + o pagamento da fatura).
 //
+// Gasto com `refund` é estorno ou desconto na fatura do cartão: abate dos gastos em vez de somar.
+//
 // Entradas previstas à mão (ex.: salário do fim do mês) contam só pelo que ainda falta receber:
 // os depósitos do banco ligados a elas já entram por conta própria (ver forecast.js).
 export function computeMonthSummary(transactions, accounts, surplusTarget = null) {
@@ -27,7 +29,7 @@ export function computeMonthSummary(transactions, accounts, surplusTarget = null
   const byCategory = {};
 
   for (const t of transactions) {
-    const cents = toCents(t.amount);
+    const cents = t.refund ? -toCents(t.amount) : toCents(t.amount);
     if (t.type === 'income') {
       const contribution = incomeContributionCents(t, received);
       income += contribution;

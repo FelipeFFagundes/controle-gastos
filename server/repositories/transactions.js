@@ -31,7 +31,9 @@ function toTransaction(row) {
     installmentGroup: row.installment_group,
     pluggyId: row.pluggy_id,
     forecastId: row.forecast_id ?? null,
-    chargeTo: row.charge_to ?? null
+    chargeTo: row.charge_to ?? null,
+    billDue: row.bill_due ?? null,
+    refund: Boolean(row.refund)
   };
 }
 
@@ -54,7 +56,7 @@ export async function listByMonth(month) {
 
 export async function listInstallments() {
   const db = await getDb();
-  const { rows } = await db.execute(`${SELECT} WHERE t.type = 'expense' AND t.installment_total >= 2`);
+  const { rows } = await db.execute(`${SELECT} WHERE t.type = 'expense' AND t.refund = 0 AND t.installment_total >= 2`);
   return rows.map(toTransaction);
 }
 
@@ -112,8 +114,8 @@ export function insertStatement(tx) {
   return {
     sql: `INSERT INTO transactions
       (id, description, amount_cents, type, category, account_id, date, month, month_locked, paid,
-       installment_current, installment_total, installment_group, pluggy_id, charge_to)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       installment_current, installment_total, installment_group, pluggy_id, charge_to, bill_due, refund)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [
       tx.id || newTransactionId(),
       tx.description,
@@ -129,7 +131,9 @@ export function insertStatement(tx) {
       tx.installment?.total ?? null,
       tx.installmentGroup ?? null,
       tx.pluggyId ?? null,
-      tx.chargeTo ?? null
+      tx.chargeTo ?? null,
+      tx.billDue ?? null,
+      tx.refund ? 1 : 0
     ]
   };
 }
@@ -139,7 +143,7 @@ export function updateStatement(tx) {
     sql: `UPDATE transactions SET
       description = ?, amount_cents = ?, type = ?, category = ?, account_id = ?, date = ?, month = ?,
       month_locked = ?, paid = ?, installment_current = ?, installment_total = ?, installment_group = ?,
-      pluggy_id = ?, charge_to = ?
+      pluggy_id = ?, charge_to = ?, bill_due = ?, refund = ?
       WHERE id = ?`,
     args: [
       tx.description,
@@ -156,6 +160,8 @@ export function updateStatement(tx) {
       tx.installmentGroup ?? null,
       tx.pluggyId ?? null,
       tx.chargeTo ?? null,
+      tx.billDue ?? null,
+      tx.refund ? 1 : 0,
       tx.id
     ]
   };

@@ -18,7 +18,9 @@ test('migração da paleta troca só as cores padrão antigas', async () => {
     { sql: 'DROP TABLE push_subscriptions', args: [] },
     { sql: 'DROP INDEX transactions_forecast', args: [] },
     { sql: 'ALTER TABLE transactions DROP COLUMN forecast_id', args: [] },
-    { sql: 'ALTER TABLE transactions DROP COLUMN charge_to', args: [] }
+    { sql: 'ALTER TABLE transactions DROP COLUMN charge_to', args: [] },
+    { sql: 'ALTER TABLE transactions DROP COLUMN bill_due', args: [] },
+    { sql: 'ALTER TABLE transactions DROP COLUMN refund', args: [] }
   ]);
 
   await migrate(db);
@@ -41,6 +43,8 @@ test('migração de cobranças marca as entradas "... mãe" lançadas à mão', 
   await db.batch([
     { sql: "INSERT INTO accounts (id, name, type, color) VALUES ('a1', 'Conta', 'bank_account', '#000')", args: [] },
     { sql: 'ALTER TABLE transactions DROP COLUMN charge_to', args: [] },
+    { sql: 'ALTER TABLE transactions DROP COLUMN bill_due', args: [] },
+    { sql: 'ALTER TABLE transactions DROP COLUMN refund', args: [] },
     { sql: 'DELETE FROM schema_version WHERE version >= 7', args: [] },
     tx('t1', 'Remédio mãe', 'income'),
     tx('t2', 'Mae - mercado', 'income'),

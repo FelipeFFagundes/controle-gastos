@@ -10,6 +10,9 @@ export const formatBRL = (value) =>
     ? 'R$ •••••'
     : Number(value || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
+// Quanto o lançamento pesa nos gastos: estorno ou desconto no cartão (refund) abate.
+export const expenseValue = (tx) => (tx.refund ? -tx.amount : tx.amount);
+
 // Valor com o sinal no texto: "+R$ 2.879,57", "−R$ 9.955,78" (zero fica sem sinal).
 export const formatSignedBRL = (value) =>
   `${value > 0 ? '+' : value < 0 ? '−' : ''}${formatBRL(Math.abs(value || 0))}`;

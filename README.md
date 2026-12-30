@@ -70,8 +70,10 @@ client/src/
 Principais regras:
 - **O servidor é a única fonte de verdade.** A interface não guarda cópia dos dados.
 - **Contas são referenciadas por id.** Renomear uma conta não mexe nos lançamentos. Excluir uma conta com lançamentos pede confirmação.
-- **Mês da fatura** = mês da data, +1 se a compra foi a partir do dia de fechamento do cartão, mais o deslocamento manual da conta. Se o fechamento mudar, os lançamentos são recalculados (exceto os que tiveram o mês fixado manualmente).
+- **Mês da fatura** = mês da data, +1 se a compra foi a partir do dia de fechamento do cartão, mais o deslocamento manual da conta. Nas compras sincronizadas, vale a fatura que o banco informou, porque o fechamento real varia. Se o fechamento mudar, os lançamentos são recalculados (exceto os que tiveram o mês fixado manualmente).
 - **Transferências** (pagamento de fatura, aplicação/resgate automático, Pix entre contas próprias) aparecem na lista, mas não contam como gasto nem como receita, para que a fatura não seja contada duas vezes.
+- **Estornos e descontos do cartão** abatem dos gastos do mês em vez de somar.
+- **Compras em moeda estrangeira** entram pelo valor em reais cobrado no cartão.
 - **Sincronização Pluggy** é idempotente: atualiza o que já existe, preserva as edições do usuário (descrição, categoria, tipo, pago, nome da conta) e não traz de volta o que foi excluído.
 - **Envio repetido não duplica.** Todo POST/PATCH leva uma `Idempotency-Key` gerada no aparelho (`client/src/api.js`); se a rede falhar, o mesmo pedido é reenviado com a mesma chave e o servidor devolve a resposta já registrada (`server/idempotency.js`). "Pago" é definido (`PATCH /transactions/:id/paid`), não invertido.
 - **Cache no aparelho.** O React Query guarda os dados no `localStorage` (`client/src/queryClient.js`): o app abre na hora com a última versão e atualiza em seguida. O cache é apagado ao bloquear o app ou quando a sessão expira.
